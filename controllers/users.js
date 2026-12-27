@@ -1,3 +1,4 @@
+const { randomInt } = require('node:crypto');
 const passport = require('passport');
 const User = require('../models/user');
 const Course = require('../models/course');
@@ -125,7 +126,7 @@ module.exports.sendResetCode = async (req, res) => {
     }
 
     // Generate random 6-digit code
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    const code = randomInt(100000, 1000000).toString();
 
     user.resetPasswordCode = code;
     user.resetPasswordExpires = Date.now() + 15 * 60 * 1000; // Expiration in 15 mins

@@ -2,6 +2,11 @@ if (process.env.NODE_ENV !== 'production') {
   require('dotenv').config();
 }
 
+const sessionSecret = process.env.SESSION_SECRET;
+if (!sessionSecret?.trim()) {
+  throw new Error('SESSION_SECRET is required');
+}
+
 const path = require('path');
 const express = require('express');
 const mongoose = require('mongoose');
@@ -68,7 +73,7 @@ const store = MongoStore.create({
   mongoUrl: dbUrl,
   touchAfter: 24 * 3600,
   crypto: {
-    secret: process.env.SESSION_SECRET || 'thisshouldbeabettersecret!'
+    secret: sessionSecret
   }
 });
 
@@ -81,7 +86,7 @@ const isProduction = process.env.NODE_ENV === 'production';
 const sessionMiddleware = session({
   store,
   name: 'session',
-  secret: process.env.SESSION_SECRET || 'thisshouldbeabettersecret!',
+  secret: sessionSecret,
   resave: false,
   saveUninitialized: false,
   cookie: {

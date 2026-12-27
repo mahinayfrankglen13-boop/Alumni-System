@@ -8,23 +8,24 @@ const Course = require('./models/course');
 const Job = require('./models/job');
 const Announcement = require('./models/announcement');
 
-const dbUrl = process.env.DB_URL || 'mongodb://127.0.0.1:27017/alumniSystem';
+const { randomBytes } = require('node:crypto');
+const adminEmail = process.env.ADMIN_EMAIL?.trim();
+const adminPassword = process.env.ADMIN_PASSWORD;
 
-mongoose.connect(dbUrl)
-  .then(() => {
-    console.log('MongoDB connected for seeding...');
-  })
-  .catch(err => {
-    console.error('MongoDB connection error:', err);
-  });
+async function seedDB() {
+  if (process.env.NODE_ENV !== 'development' || !process.argv.includes('--demo')) {
+    throw new Error('Demo seeding requires NODE_ENV=development and --demo.');
+  }
+  if (!adminEmail || !adminPassword?.trim()) {
+    throw new Error('Set ADMIN_EMAIL and ADMIN_PASSWORD before seeding.');
+  }
 
-const seedDB = async () => {
-  console.log('Clearing existing database collections...');
-  await User.deleteMany({});
-  await Course.deleteMany({});
-  await Job.deleteMany({});
-  await Announcement.deleteMany({});
-  console.log('Database cleared!');
+  await mongoose.connect('mongodb://127.0.0.1:27017/alumniDemo');
+  for (const model of [User, Course, Job, Announcement]) {
+    if (await model.exists({})) {
+      throw new Error('Demo collections must be empty. No records were deleted.');
+    }
+  }
 
   console.log('Creating courses...');
   const coursesData = [
@@ -46,7 +47,7 @@ const seedDB = async () => {
 
   console.log('Creating admin user...');
   const admin = new User({
-    email: 'admin@msumcest.edu.ph',
+    email: adminEmail,
     fullName: 'Frank Admin',
     alumniId: 1000,
     course: bscs._id,
@@ -57,8 +58,8 @@ const seedDB = async () => {
     profileVisibility: 'public'
   });
 
-  const registeredAdmin = await User.register(admin, 'admin123');
-  console.log('Admin created: admin@msumcest.edu.ph / admin123');
+  const registeredAdmin = await User.register(admin, adminPassword);
+  console.log('Administrator created.');
 
   console.log('Creating approved alumni users...');
   
@@ -73,7 +74,7 @@ const seedDB = async () => {
     bio: 'Full Stack Web Developer specializing in Node.js, Express, and cloud infrastructure.',
     profileVisibility: 'public'
   });
-  const registeredAlumni1 = await User.register(alumni1, 'password123');
+  const registeredAlumni1 = await User.register(alumni1, randomBytes(32).toString('hex'));
 
   const alumni2 = new User({
     email: 'christian.cruz@example.com',
@@ -86,7 +87,7 @@ const seedDB = async () => {
     bio: 'UI/UX Designer and Frontend Specialist passionate about modern web interfaces.',
     profileVisibility: 'public'
   });
-  const registeredAlumni2 = await User.register(alumni2, 'password123');
+  const registeredAlumni2 = await User.register(alumni2, randomBytes(32).toString('hex'));
 
   const alumni3 = new User({
     email: 'alvin.santos@example.com',
@@ -99,7 +100,7 @@ const seedDB = async () => {
     bio: 'Data Analyst and BI Specialist exploring machine learning and data pipelines.',
     profileVisibility: 'public'
   });
-  const registeredAlumni3 = await User.register(alumni3, 'password123');
+  const registeredAlumni3 = await User.register(alumni3, randomBytes(32).toString('hex'));
 
   const alumni4 = new User({
     email: 'bea.reyes@example.com',
@@ -112,7 +113,7 @@ const seedDB = async () => {
     bio: 'Licensed Civil Engineer focused on structural design and project management.',
     profileVisibility: 'public'
   });
-  const registeredAlumni4 = await User.register(alumni4, 'password123');
+  const registeredAlumni4 = await User.register(alumni4, randomBytes(32).toString('hex'));
 
   const alumni5 = new User({
     email: 'daryl.fernandez@example.com',
@@ -125,7 +126,7 @@ const seedDB = async () => {
     bio: 'Electrical Engineer specializing in power distribution and renewable energy systems.',
     profileVisibility: 'private'
   });
-  const registeredAlumni5 = await User.register(alumni5, 'password123');
+  const registeredAlumni5 = await User.register(alumni5, randomBytes(32).toString('hex'));
 
   console.log('Creating pending alumni users (without bio / without posted data)...');
 
@@ -139,7 +140,7 @@ const seedDB = async () => {
     status: 'pending',
     profileVisibility: 'public'
   });
-  await User.register(pendingAlumni1, 'password123');
+  await User.register(pendingAlumni1, randomBytes(32).toString('hex'));
 
   const pendingAlumni2 = new User({
     email: 'grace.torres@example.com',
@@ -151,7 +152,7 @@ const seedDB = async () => {
     status: 'pending',
     profileVisibility: 'public'
   });
-  await User.register(pendingAlumni2, 'password123');
+  await User.register(pendingAlumni2, randomBytes(32).toString('hex'));
 
   const pendingAlumni3 = new User({
     email: 'hannah.ramos@example.com',
@@ -163,9 +164,9 @@ const seedDB = async () => {
     status: 'pending',
     profileVisibility: 'private'
   });
-  await User.register(pendingAlumni3, 'password123');
+  await User.register(pendingAlumni3, randomBytes(32).toString('hex'));
 
-  console.log('All alumni accounts created (password: password123).');
+  console.log('Sample accounts created.');
 
   console.log('Creating announcements...');
   const announcementsData = [
@@ -260,8 +261,11 @@ const seedDB = async () => {
   console.log('Job opportunities created.');
 
   console.log('Seeding completed successfully!');
-};
+}
 
-seedDB().then(() => {
-  mongoose.connection.close();
-});
+seedDB()
+  .catch(error => {
+    console.error(error.name === 'Error' ? error.message : 'Demo seeding failed.');
+    process.exitCode = 1;
+  })
+  .finally(() => mongoose.disconnect());
